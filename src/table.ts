@@ -4,7 +4,8 @@ import DataTable from "datatables.net-rowgroup-dt";
 
 const table = document.getElementById("example") as HTMLTableElement;
 const dataSrc = [1, 2];
-const visibleColumnCount = table.querySelectorAll("thead th").length - dataSrc.length;
+const visibleColumnCount =
+  table.querySelectorAll("thead th").length - dataSrc.length;
 
 const tableApi = new DataTable(table, {
   columnDefs: [{ visible: false, targets: dataSrc }],
@@ -15,11 +16,11 @@ const tableApi = new DataTable(table, {
       const rows = rowsAsRow as unknown as ApiRowsMethods<any>;
       const nodes = rows.nodes().toArray() as HTMLTableRowElement[];
 
-      console.log(group, nodes);
       for (const r of nodes) {
         const data = rows.row(r).data();
         data[5] = `Child of ${group}`;
         rows.row(r).data(data);
+        r.setAttribute("data-group", group);
       }
 
       const displayInput = document.createElement("input");
@@ -41,7 +42,10 @@ const tableApi = new DataTable(table, {
       if (level > 0) {
         const parentColIndex = dataSrc[level - 1];
         const firstRowData = rows.row(nodes[0]).data() as string[];
-        row.setAttribute("data-parent-group", String(firstRowData[parentColIndex]));
+        row.setAttribute(
+          "data-parent-group",
+          String(firstRowData[parentColIndex]),
+        );
       }
 
       return row;
@@ -49,22 +53,27 @@ const tableApi = new DataTable(table, {
   },
 });
 
-function setGroupVisibility(group: string, level: number, show: boolean): void {
+function setGroupVisibility(
+  group: string,
+  level: number,
+  show: boolean,
+  ancestors: string[] = [],
+): void {
   // Toggle sub-group header rows at the next level that belong to this group
   const subGroupRows = table.querySelectorAll<HTMLTableRowElement>(
-    `tr[data-group-level="${level + 1}"][data-parent-group="${group}"]`
+    `tr[data-group-level="${level + 1}"][data-parent-group="${group}"]`,
   );
   for (const subGroupRow of subGroupRows) {
     subGroupRow.style.display = show ? "" : "none";
     const checkbox = subGroupRow.querySelector<HTMLInputElement>(
-      'input[type="checkbox"][data-collapse-toggle-for]'
+      'input[type="checkbox"][data-collapse-toggle-for]',
     );
     if (checkbox) {
       const subGroup = checkbox.getAttribute("data-collapse-toggle-for")!;
       // When collapsing: always hide sub-group rows
       // When expanding: only show if the sub-group's own checkbox is checked
       if (!show || checkbox.checked) {
-        setGroupVisibility(subGroup, level + 1, show);
+        setGroupVisibility(subGroup, level + 1, show, [...ancestors, group]);
       }
     }
   }
@@ -73,7 +82,13 @@ function setGroupVisibility(group: string, level: number, show: boolean): void {
   if (level === dataSrc.length - 1) {
     const colIndex = dataSrc[level];
     const dataRows = tableApi
-      .rows(((_idx: number, data: any[]) => data[colIndex] === group) as any)
+      .rows(((_idx: number, data: any[]) => {
+        if (data[colIndex] !== group) return false;
+        for (let i = 0; i < ancestors.length; i++) {
+          if (data[dataSrc[i]] !== ancestors[i]) return false;
+        }
+        return true;
+      }) as any)
       .nodes()
       .toArray() as HTMLTableRowElement[];
     for (const r of dataRows) {
@@ -90,6 +105,18 @@ table.addEventListener("change", (event) => {
     const groupRow = target.closest("tr") as HTMLTableRowElement;
     const level = parseInt(groupRow.getAttribute("data-group-level")!, 10);
 
-    setGroupVisibility(group, level, target.checked);
+    // Build the ancestor chain by walking up the group hierarchy in the DOM
+    const ancestors: string[] = [];
+    let currentRow: HTMLTableRowElement | null = groupRow;
+    for (let l = level; l > 0; l--) {
+      const parentGroup = currentRow!.getAttribute("data-parent-group");
+      if (!parentGroup) break;
+      ancestors.unshift(parentGroup);
+      currentRow = table.querySelector<HTMLTableRowElement>(
+        `tr[data-group-level="${l - 1}"][data-group="${parentGroup}"]`,
+      );
+    }
+
+    setGroupVisibility(group, level, target.checked, ancestors);
   }
 });
