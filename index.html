@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Test Table with grouping</title>
+    <!-- <link
+      href="https://cdn.datatables.net/v/dt/jq-3.7.0/dt-2.3.8/b-3.2.6/rg-1.6.0/datatables.min.css"
+      rel="stylesheet"
+      integrity="sha384-K80hjWT8AiTQFf0HcSUPBpYeROO5O6U7h1avtHXb3QxyoVS0T+EfeXY7nk1UTMQw"
+      crossorigin="anonymous"
+    /> -->
+    <link rel="stylesheet" href="node_modules/datatables.net-dt/css/dataTables.dataTables.css" />
+
+    <!-- <script
+      src="https://cdn.datatables.net/v/dt/jq-3.7.0/dt-2.3.8/b-3.2.6/rg-1.6.0/datatables.min.js"
+      integrity="sha384-0cq+7Xx4kWWGlW4HSgC2cGwX8FdhZPTCp0AQBr5N8hZ407rLPuofkhblTenNKl3O"
+      crossorigin="anonymous"
+    ></script> -->
+
+    <script type="module" defer src="./src/table.js"></script>
+  </head>
+  <body>
+    <table id="example" class="display" style="width: 100%">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Position</th>
+          <th>Office</th>
+          <th>Age</th>
+          <th>Start date</th>
+          <th>Parent</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Tiger Nixon</td>
+          <td>System Architect</td>
+          <td>Edinburgh</td>
+          <td>61</td>
+          <td data-order="2011-04-25">25/04/2011</td>
+          <td>none</td>
+        </tr>
+        <tr>
+          <td>Garrett Winters</td>
+          <td>Accountant</td>
+          <td>Tokyo</td>
+          <td>63</td>
+          <td data-order="2011-07-25">25/07/2011</td>
+          <td>none</td>
+        </tr>
+        <tr>
+          <td>Ashton Cox</td>
+          <td>Junior Technical Author</td>
+          <td>San Francisco</td>
+          <td>66</td>
+          <td data-order="2009-01-12">12/01/2009</td>
+          <td>none</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- <script type="module" defer>
+        new DataTable("#example", {});
+    </script> -->
+  </body>
+</html>
