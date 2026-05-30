@@ -4,8 +4,11 @@ import DataTable from "datatables.net-rowgroup-dt";
 
 const table = document.getElementById("example") as HTMLTableElement;
 const dataSrc = [1, 2];
+const visibleColumnCount = table.querySelectorAll("thead th").length - dataSrc.length;
 
 const tableApi = new DataTable(table, {
+  columnDefs: [{ visible: false, targets: dataSrc }],
+  order: dataSrc.map((col) => [col, "asc"] as [number, string]),
   rowGroup: {
     dataSrc: dataSrc,
     startRender: (rowsAsRow, group, level) => {
@@ -25,7 +28,7 @@ const tableApi = new DataTable(table, {
       displayInput.setAttribute("data-collapse-toggle-for", group);
 
       const cell = document.createElement("td");
-      cell.colSpan = 5;
+      cell.colSpan = visibleColumnCount;
       cell.textContent = `Group: ${group} (Level: ${level})`;
       cell.appendChild(displayInput);
 
