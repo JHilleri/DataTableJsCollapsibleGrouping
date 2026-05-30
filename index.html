@@ -4,26 +4,37 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Test Table with grouping</title>
-    <!-- <link
-      href="https://cdn.datatables.net/v/dt/jq-3.7.0/dt-2.3.8/b-3.2.6/rg-1.6.0/datatables.min.css"
+    <link
       rel="stylesheet"
-      integrity="sha384-K80hjWT8AiTQFf0HcSUPBpYeROO5O6U7h1avtHXb3QxyoVS0T+EfeXY7nk1UTMQw"
-      crossorigin="anonymous"
-    /> -->
-    <link rel="stylesheet" href="node_modules/datatables.net-dt/css/dataTables.dataTables.css" />
+      href="node_modules/datatables.net-dt/css/dataTables.dataTables.css"
+    />
 
-    <!-- <script
-      src="https://cdn.datatables.net/v/dt/jq-3.7.0/dt-2.3.8/b-3.2.6/rg-1.6.0/datatables.min.js"
-      integrity="sha384-0cq+7Xx4kWWGlW4HSgC2cGwX8FdhZPTCp0AQBr5N8hZ407rLPuofkhblTenNKl3O"
-      crossorigin="anonymous"
-    ></script> -->
+    <script type="module">
+      import { DataTableWithRowGroup } from "./src/table.js";
 
-    <script type="module" src="./src/table.js"></script>
+      const table = document.getElementById("example");
+      const dataSrc = [1, 2];
+
+      const api = new DataTableWithRowGroup(
+        table,
+        {
+          columnDefs: [{ visible: false, targets: dataSrc }],
+          order: dataSrc.map((col) => [col, "asc"]),
+        },
+        dataSrc,
+      );
+
+      const collapseAllButton = document.getElementById("collapse-all");
+      const expandAllButton = document.getElementById("expand-all");
+
+      collapseAllButton.addEventListener("click", () => api.collapseAll());
+      expandAllButton.addEventListener("click", () => api.expandAll());
+    </script>
   </head>
   <body>
     <div>
-        <button id="collapse-all">Collapse All</button>
-        <button id="expand-all">Expand All</button>
+      <button id="collapse-all">Collapse All</button>
+      <button id="expand-all">Expand All</button>
     </div>
     <table id="example" class="display" style="width: 100%">
       <thead>
@@ -33,7 +44,6 @@
           <th>Office</th>
           <th>Age</th>
           <th>Start date</th>
-          <th>Parent</th>
         </tr>
       </thead>
       <tbody>
@@ -43,7 +53,6 @@
           <td>Edinburgh</td>
           <td>61</td>
           <td data-order="2011-04-25">25/04/2011</td>
-          <td>none</td>
         </tr>
         <tr>
           <td>Donna Snider</td>
@@ -51,7 +60,6 @@
           <td>Edinburgh</td>
           <td>27</td>
           <td data-order="2016-01-13">13/01/2016</td>
-          <td>none</td>
         </tr>
         <tr>
           <td>Caesar Vance</td>
@@ -59,7 +67,6 @@
           <td>Tokyo</td>
           <td>21</td>
           <td data-order="2011-12-12">12/12/2011</td>
-          <td>none</td>
         </tr>
         <tr>
           <td>Quinn Flynn</td>
@@ -67,7 +74,6 @@
           <td>Tokyo</td>
           <td>22</td>
           <td data-order="2013-03-03">03/03/2013</td>
-          <td>none</td>
         </tr>
         <tr>
           <td>Garrett Winters</td>
@@ -75,7 +81,6 @@
           <td>Tokyo</td>
           <td>63</td>
           <td data-order="2011-07-25">25/07/2011</td>
-          <td>none</td>
         </tr>
         <tr>
           <td>Hermione Butler</td>
@@ -83,7 +88,6 @@
           <td>Tokyo</td>
           <td>47</td>
           <td data-order="2012-03-21">21/03/2012</td>
-          <td>none</td>
         </tr>
         <tr>
           <td>Ashton Cox</td>
@@ -91,7 +95,6 @@
           <td>San Francisco</td>
           <td>66</td>
           <td data-order="2009-01-12">12/01/2009</td>
-          <td>none</td>
         </tr>
         <tr>
           <td>Brenden Wagner</td>
@@ -99,13 +102,8 @@
           <td>San Francisco</td>
           <td>28</td>
           <td data-order="2011-06-07">07/06/2011</td>
-          <td>none</td>
         </tr>
       </tbody>
     </table>
-
-    <!-- <script type="module" defer>
-        new DataTable("#example", {});
-    </script> -->
   </body>
 </html>
