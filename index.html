@@ -8,6 +8,7 @@
       rel="stylesheet"
       href="node_modules/datatables.net-dt/css/dataTables.dataTables.css"
     />
+    <link rel="stylesheet" href="table.css" />
 
     <script type="module">
       import { DataTableWithRowGroup } from "./src/table.js";
@@ -23,6 +24,8 @@
         },
         dataSrc,
       );
+
+      window.api = api;
 
       const collapseAllButton = document.getElementById("collapse-all");
       const expandAllButton = document.getElementById("expand-all");

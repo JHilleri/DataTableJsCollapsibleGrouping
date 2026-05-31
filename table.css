@@ -1,0 +1,34 @@
+[data-group-level="0"]>td:first-child {
+  padding-left: 0.5em;
+}
+
+[data-group-level="1"]>td:first-child {
+  padding-left: 1.5em;
+}
+[data-group-level="2"]>td:first-child {
+  padding-left: 2.5em;
+}
+
+input.group-toggle {
+    appearance: none;
+    width: 1em;
+    height: 1em;
+}
+
+input.group-toggle:checked::after {
+    content: "▼";
+    display: inline-block;
+    font-size: 0.8em;
+    line-height: 1em;
+    text-align: center;
+    width: 100%;
+}
+
+input.group-toggle:not(:checked)::after {
+    content: "▶";
+    display: inline-block;
+    font-size: 0.8em;
+    line-height: 1em;
+    text-align: center;
+    width: 100%;
+}

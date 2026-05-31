@@ -15,9 +15,73 @@ export class GroupCollapseChangedEvent extends CustomEvent<{
   }
 }
 
+class RowGroupData {
+  parent?: RowGroupData;
+  row: HTMLTableRowElement;
+  children: Set<RowGroupData>;
+  #input: HTMLInputElement | undefined;
+
+  constructor(row: HTMLTableRowElement, parent?: RowGroupData) {
+    this.row = row;
+    this.parent = parent;
+    this.children = new Set<RowGroupData>();
+
+    if (parent) {
+      parent.children.add(this);
+    }
+
+    this.#input = row.querySelector("input[type=checkbox]") ?? undefined;
+  }
+
+  get parents() {
+    return (function* (current: RowGroupData): Iterable<RowGroupData> {
+      while (current.parent) {
+        current = current.parent;
+        yield current;
+      }
+    })(this);
+  }
+
+  get collapsed() {
+    return this.#input?.checked === false;
+  }
+
+  set collapsed(value: boolean) {
+    if (this.#input) {
+      this.#input.checked = !value;
+    }
+  }
+
+  get visible() {
+    return [...this.parents].some((p) => p.collapsed);
+  }
+
+  update() {
+    if (this.visible) {
+      this.row.style.display = "none";
+    } else {
+      this.row.style.display = "";
+    }
+    for (const child of this.children) {
+      child.update();
+    }
+  }
+
+  setParent(parent: RowGroupData | undefined) {
+    if (this.parent) {
+      this.parent.children.delete(this);
+    }
+    this.parent = parent;
+    if (parent) {
+      parent.children.add(this);
+    }
+  }
+}
+
 export class DataTableWithRowGroup {
   table: HTMLTableElement;
   api: Api<any>;
+  rowData = new WeakMap<HTMLTableRowElement, RowGroupData>();
 
   constructor(
     table: HTMLTableElement,
@@ -29,11 +93,15 @@ export class DataTableWithRowGroup {
       startRender: (rowsAsRow, group, level) => {
         const rows = rowsAsRow as unknown as ApiRowsMethods<any>;
         const nodes = rows.nodes().toArray() as HTMLTableRowElement[];
+        const children = nodes.map((n) => this.#getRowData(n));
 
+        const randomId = Math.random().toString(36).slice(2);
         const displayInput = document.createElement("input");
         displayInput.type = "checkbox";
         displayInput.checked = true;
+        displayInput.id = `group-toggle-${randomId}`;
         displayInput.setAttribute("data-collapse-toggle-for", group);
+        displayInput.classList.add("group-toggle");
         displayInput.addEventListener("change", (event) => {
           const target = event.target as HTMLInputElement;
           const collapsed = !target.checked;
@@ -43,47 +111,32 @@ export class DataTableWithRowGroup {
           event.stopPropagation();
         });
 
+        const label = document.createElement("label");
+        label.htmlFor = displayInput.id;
+        label.textContent = `Group: ${group} (Level: ${level})`;
+
         const cell = document.createElement("td");
-        cell.colSpan =
-          table.querySelectorAll("thead th").length - rowGroup.length;
-        cell.textContent = `Group: ${group} (Level: ${level})`;
+        cell.colSpan = table.querySelectorAll("thead th").length;
         cell.appendChild(displayInput);
+        cell.appendChild(label);
 
         const row = document.createElement("tr");
         row.setAttribute("data-group", group);
         row.setAttribute("data-group-level", String(level));
         row.appendChild(cell);
 
-        if (level > 0) {
-          const firstRow = rows.row(nodes[0]).node() as HTMLTableRowElement;
-          const parentGroups = getParentGroupsForRow(firstRow);
-          for (const parentGroupRow of parentGroups) {
-            parentGroupRow.addEventListener(
-              GroupCollapseChangedEvent.eventName,
-              (event) => {
-                const target = event.target as HTMLTableRowElement;
-                const collapsed = (event as GroupCollapseChangedEvent).detail
-                  .collapsed;
-                updateParentGroupCollapseChange(row, target, collapsed);
-              },
-            );
+        const rowData = this.#getRowData(row);
+
+        if (children.length > 0) {
+          rowData.setParent(children[0].parent);
+
+          for (const child of children) {
+            child.setParent(rowData);
+            child.row.setAttribute("data-group-level", String(level + 1));
           }
         }
 
-        for (const r of nodes) {
-          const data = rows.row(r).data();
-          rows.row(r).data(data);
-          r.setAttribute("data-group", group);
-          row.addEventListener(GroupCollapseChangedEvent.eventName, (event) => {
-            const target = event.target as HTMLTableRowElement;
-            const collapsed = (event as GroupCollapseChangedEvent).detail
-              .collapsed;
-
-            updateParentGroupCollapseChange(r, target, collapsed);
-          });
-          const parentGroups = getParentGroupsForRow(r);
-          parentGroups.push(row);
-        }
+        displayInput.addEventListener("change", () => rowData.update());
 
         return row;
       },
@@ -95,19 +148,25 @@ export class DataTableWithRowGroup {
     this.table = table;
   }
 
+  #getRowData(row: HTMLTableRowElement): RowGroupData {
+    const readedData = this.rowData.get(row);
+    if (!readedData) {
+      const newData = new RowGroupData(row);
+      this.rowData.set(row, newData);
+      return newData;
+    }
+    return readedData;
+  }
+
   #setTableCollapseState(collapsed: boolean) {
     const groupHeaders = [
-      ...this.table.querySelectorAll("tr[data-group]"),
+      ...this.table.querySelectorAll("tr"),
     ] as Array<HTMLTableRowElement>;
 
     for (const header of groupHeaders) {
-      const input = header.querySelector(
-        "input[type=checkbox]",
-      ) as HTMLInputElement | null;
-      if (input) {
-        input.checked = !collapsed;
-        header.dispatchEvent(new GroupCollapseChangedEvent(collapsed));
-      }
+      const rowData = this.#getRowData(header);
+      rowData.collapsed = collapsed;
+      rowData.update();
     }
   }
 
@@ -118,49 +177,4 @@ export class DataTableWithRowGroup {
   public expandAll() {
     this.#setTableCollapseState(false);
   }
-}
-
-function updateParentGroupCollapseChange(
-  groupRow: HTMLTableRowElement,
-  parentRow: HTMLTableRowElement,
-  collapsed: boolean,
-) {
-  const collapsedParents = getCollapsedSetForRow(groupRow);
-
-  if (collapsed) {
-    collapsedParents.add(parentRow);
-  } else {
-    collapsedParents.delete(parentRow);
-  }
-
-  if (collapsedParents.size > 0) {
-    groupRow.style.display = "none";
-  } else {
-    groupRow.style.display = "";
-  }
-}
-
-declare global {
-  interface HTMLTableRowElement {
-    _collapsedParents?: Set<HTMLTableRowElement>;
-    _parentGroups?: HTMLTableRowElement[];
-  }
-}
-
-function getCollapsedSetForRow(
-  row: HTMLTableRowElement,
-): Set<HTMLTableRowElement> {
-  if (!row._collapsedParents) {
-    row._collapsedParents = new Set<HTMLTableRowElement>();
-  }
-  return row._collapsedParents;
-}
-
-function getParentGroupsForRow(
-  row: HTMLTableRowElement,
-): HTMLTableRowElement[] {
-  if (!row._parentGroups) {
-    row._parentGroups = [];
-  }
-  return row._parentGroups;
 }
