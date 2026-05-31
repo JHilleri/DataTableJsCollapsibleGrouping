@@ -7,18 +7,6 @@ class RowGroupData {
   #children: Set<RowGroupData>;
   #input: HTMLInputElement | undefined;
 
-  constructor(row: HTMLTableRowElement, parent?: RowGroupData) {
-    this.row = row;
-    this.parent = parent;
-    this.#children = new Set<RowGroupData>();
-
-    if (parent) {
-      parent.#children.add(this);
-    }
-
-    this.#input = row.querySelector("input[type=checkbox]") ?? undefined;
-  }
-
   get parents() {
     return (function* (current: RowGroupData): Iterable<RowGroupData> {
       while (current.parent) {
@@ -40,6 +28,18 @@ class RowGroupData {
 
   get visible() {
     return ![...this.parents].some((p) => p.collapsed);
+  }
+
+  constructor(row: HTMLTableRowElement, parent?: RowGroupData) {
+    this.row = row;
+    this.parent = parent;
+    this.#children = new Set<RowGroupData>();
+
+    if (parent) {
+      parent.#children.add(this);
+    }
+
+    this.#input = row.querySelector("input[type=checkbox]") ?? undefined;
   }
 
   update() {
@@ -69,23 +69,67 @@ export class DataTableWithRowGroup {
   api: Api<any>;
   #rowData = new WeakMap<HTMLTableRowElement, RowGroupData>();
 
+  static #nextId = 0;
+
   constructor(
     table: HTMLTableElement,
     options: Exclude<Config, "rowGroup">,
     rowGroup: (number | string)[],
   ) {
-    const rowGroupOptions: Config["rowGroup"] = {
+    this.table = table;
+    const rowGroupOptions = this.#buildRowGroupOptions(table, rowGroup);
+    this.api = new DataTable(table, {
+      ...options,
+      rowGroup: rowGroupOptions,
+    });
+  }
+
+  collapseAll() {
+    this.#setTableCollapseState(true);
+  }
+
+  expandAll() {
+    this.#setTableCollapseState(false);
+  }
+
+  #getRowData(row: HTMLTableRowElement): RowGroupData {
+    const existingData = this.#rowData.get(row);
+    if (!existingData) {
+      const newData = new RowGroupData(row);
+      this.#rowData.set(row, newData);
+      return newData;
+    }
+    return existingData;
+  }
+
+  #setTableCollapseState(collapsed: boolean) {
+    for (const row of this.table.querySelectorAll("tr[data-group-level]")) {
+      const rowData = this.#getRowData(row as HTMLTableRowElement);
+      rowData.collapsed = collapsed;
+    }
+
+    for (const row of this.table.querySelectorAll("tr[data-group-level='0']")) {
+      const rowData = this.#getRowData(row as HTMLTableRowElement);
+      rowData.update();
+    }
+  }
+
+  #buildRowGroupOptions(
+    table: HTMLTableElement,
+    rowGroup: (number | string)[],
+  ): Config["rowGroup"] {
+    return {
       dataSrc: rowGroup,
       startRender: (rowsAsRow, group, level) => {
         const rows = rowsAsRow as unknown as ApiRowsMethods<any>;
         const nodes = rows.nodes().toArray() as HTMLTableRowElement[];
         const children = nodes.map((n) => this.#getRowData(n));
 
-        const randomId = Math.random().toString(36).slice(2);
+        const uniqueId = DataTableWithRowGroup.#nextId++;
         const displayInput = document.createElement("input");
         displayInput.type = "checkbox";
         displayInput.checked = true;
-        displayInput.id = `group-toggle-${randomId}`;
+        displayInput.id = `group-toggle-${uniqueId}`;
         displayInput.setAttribute("data-collapse-toggle-for", group);
         displayInput.classList.add("group-toggle");
 
@@ -99,7 +143,6 @@ export class DataTableWithRowGroup {
         cell.appendChild(label);
 
         const row = document.createElement("tr");
-        row.setAttribute("data-group", group);
         row.setAttribute("data-group-level", String(level));
         row.appendChild(cell);
 
@@ -119,44 +162,5 @@ export class DataTableWithRowGroup {
         return row;
       },
     };
-    this.api = new DataTable(table, {
-      ...options,
-      rowGroup: rowGroupOptions,
-    });
-    this.table = table;
-  }
-
-  #getRowData(row: HTMLTableRowElement): RowGroupData {
-    const existingData = this.#rowData.get(row);
-    if (!existingData) {
-      const newData = new RowGroupData(row);
-      this.#rowData.set(row, newData);
-      return newData;
-    }
-    return existingData;
-  }
-
-  #setTableCollapseState(collapsed: boolean) {
-    const rows = [
-      ...this.table.querySelectorAll("tr"),
-    ] as Array<HTMLTableRowElement>;
-
-    for (const row of rows) {
-      const rowData = this.#getRowData(row);
-      rowData.collapsed = collapsed;
-    }
-
-    for (const row of this.table.querySelectorAll("tr[data-group-level='0']")) {
-      const rowData = this.#getRowData(row as HTMLTableRowElement);
-      rowData.update();
-    }
-  }
-
-  public collapseAll() {
-    this.#setTableCollapseState(true);
-  }
-
-  public expandAll() {
-    this.#setTableCollapseState(false);
   }
 }
