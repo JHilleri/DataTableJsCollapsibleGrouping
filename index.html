@@ -16,7 +16,7 @@
       const table = document.getElementById("example");
       const dataSrc = [1, 2];
 
-      const api = new DataTableWithRowGroup(
+      const groupApi = new DataTableWithRowGroup(
         table,
         {
           columnDefs: [{ visible: false, targets: dataSrc }],
@@ -25,19 +25,45 @@
         dataSrc,
       );
 
-      window.api = api;
+      window.groupApi = groupApi;
 
       const collapseAllButton = document.getElementById("collapse-all");
       const expandAllButton = document.getElementById("expand-all");
+      const toggleGroupingButton = document.getElementById("toggle-grouping");
 
-      collapseAllButton.addEventListener("click", () => api.collapseAll());
-      expandAllButton.addEventListener("click", () => api.expandAll());
+      collapseAllButton.addEventListener("click", () => groupApi.collapseAll());
+      expandAllButton.addEventListener("click", () => groupApi.expandAll());
+
+      let groupLevel = 2;
+      toggleGroupingButton.addEventListener("click", () => {
+        groupLevel = (groupLevel + 1) % 3;
+        groupApi.expandAll();
+        switch (groupLevel) {
+          case 0:
+            groupApi.api.rowGroup().dataSrc([]);
+            groupApi.api.column(1).visible(true);
+            groupApi.api.column(2).visible(true);
+            break;
+          case 1:
+            groupApi.api.rowGroup().dataSrc([1]);
+            groupApi.api.column(1).visible(false);
+            groupApi.api.column(2).visible(true);
+            break;
+          case 2:
+            groupApi.api.rowGroup().dataSrc([1, 2]);
+            groupApi.api.column(1).visible(false);
+            groupApi.api.column(2).visible(false);
+            break;
+        }
+        groupApi.api.draw();
+      });
     </script>
   </head>
   <body>
     <div>
       <button id="collapse-all">Collapse All</button>
       <button id="expand-all">Expand All</button>
+      <button id="toggle-grouping">Toggle Grouping</button>
     </div>
     <table id="example" class="display" style="width: 100%">
       <thead>
