@@ -25,6 +25,7 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
   #columns: ColumnDef<TRow>[];
   #groupBy: (keyof TRow)[];
   #collapsed = new Set<string>();
+  #filterQuery = "";
 
   constructor(table: HTMLTableElement, options: TableGrouperOptions<TRow>) {
     this.#table = table;
@@ -32,6 +33,11 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     this.#columns = options.columns;
     this.#groupBy = [...options.groupBy];
     this.#render();
+  }
+
+  search(query: string): void {
+    this.#filterQuery = query.trim().toLowerCase();
+    this.#renderBody();
   }
 
   collapseAll(): void {
@@ -116,16 +122,29 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     }
   }
 
+  #filteredData(): TRow[] {
+    if (!this.#filterQuery) return this.#data;
+    return this.#data.filter((row) =>
+      this.#columns.some((col) => {
+        const value = col.format
+          ? col.format(row[col.key])
+          : String(row[col.key] ?? "");
+        return value.toLowerCase().includes(this.#filterQuery);
+      }),
+    );
+  }
+
   #renderBody(): void {
     const tbody = this.#table.tBodies.item(0) ?? this.#table.createTBody();
     const fragment = document.createDocumentFragment();
+    const data = this.#filteredData();
 
     if (this.#groupBy.length === 0) {
-      for (const row of this.#data) {
+      for (const row of data) {
         fragment.appendChild(this.#createDataRow(row, true, 0));
       }
     } else {
-      const tree = this.#buildTree(this.#data, this.#groupBy, 0, "");
+      const tree = this.#buildTree(data, this.#groupBy, 0, "");
       this.#appendGroupNodes(tree, fragment, true);
     }
 

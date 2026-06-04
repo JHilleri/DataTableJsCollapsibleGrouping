@@ -33,6 +33,10 @@
         { data: employees, columns, groupBy: ["position", "office"] },
       );
 
+      document.getElementById("search").addEventListener("input", (e) => {
+        grouper.search(e.target.value);
+      });
+
       document.getElementById("collapse-all").addEventListener("click", () => grouper.collapseAll());
       document.getElementById("expand-all").addEventListener("click", () => grouper.expandAll());
 
@@ -52,6 +56,9 @@
       <button id="collapse-all">Collapse All</button>
       <button id="expand-all">Expand All</button>
       <button id="toggle-grouping">Toggle Grouping</button>
+    </div>
+    <div>
+      <input id="search" type="search" placeholder="Search…" style="margin: 0.5em 0; padding: 0.4em 0.6em; width: 20em;" />
     </div>
     <table id="example" class="display" style="width: 100%"></table>
   </body>
