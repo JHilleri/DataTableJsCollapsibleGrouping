@@ -1,11 +1,21 @@
 export interface ColumnDef<TRow> {
   key: keyof TRow;
   label: string;
-  format?: (value: TRow[keyof TRow]) => string;
+  /**
+   * Render cell content. Return a string for plain text, or a DOM Node for
+   * rich content (icons, buttons, checkboxes, etc.).
+   * Also used as the search text (via .textContent for Nodes).
+   */
+  render?: (value: TRow[keyof TRow]) => string | Node;
+  /**
+   * Produce the value used for sorting. Return a string for lexicographic
+   * comparison (e.g. ISO date "2011-04-25"), or a number for numeric
+   * comparison. When absent, the raw value is used and its type determines
+   * the comparison method.
+   */
+  sortValue?: (value: TRow[keyof TRow]) => string | number;
   /** Enable sorting on this column. Defaults to true. */
   sortable?: boolean;
-  /** How to compare values. Defaults to 'string'. */
-  sortType?: "string" | "number";
 }
 
 export interface TableGrouperOptions<TRow> {
@@ -114,6 +124,50 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     return this.#columns.filter((c) => !this.#groupBy.includes(c.key));
   }
 
+  /** Extract a plain-text representation of a cell for search matching. */
+  #cellText(col: ColumnDef<TRow>, row: TRow): string {
+    const value = row[col.key];
+    if (!col.render) return String(value ?? "");
+    const rendered = col.render(value);
+    return typeof rendered === "string" ? rendered : (rendered.textContent ?? "");
+  }
+
+  #filteredData(): TRow[] {
+    if (!this.#filterQuery) return this.#data;
+    return this.#data.filter((row) =>
+      this.#columns.some((col) =>
+        this.#cellText(col, row).toLowerCase().includes(this.#filterQuery),
+      ),
+    );
+  }
+
+  #filteredSortedData(): TRow[] {
+    const data = this.#filteredData();
+    if (!this.#sortKey) return data;
+
+    const key = this.#sortKey;
+    const dir = this.#sortDir;
+    const col = this.#columns.find((c) => c.key === key)!;
+
+    // Precompute sort keys once — O(n) — to avoid repeated calls during sort
+    const sortKeys = new Map<TRow, string | number>(
+      data.map((row) => {
+        const raw = row[key];
+        return [row, col.sortValue ? col.sortValue(raw) : (raw as string | number)];
+      }),
+    );
+
+    return [...data].sort((a, b) => {
+      const av = sortKeys.get(a)!;
+      const bv = sortKeys.get(b)!;
+      const cmp =
+        typeof av === "number" && typeof bv === "number"
+          ? av - bv
+          : String(av ?? "").localeCompare(String(bv ?? ""));
+      return dir === "asc" ? cmp : -cmp;
+    });
+  }
+
   #render(): void {
     this.#renderHead();
     this.#renderBody();
@@ -127,18 +181,17 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
       const th = document.createElement("th");
       const isSortable = col.sortable !== false;
 
+      th.textContent = col.label;
+
       if (isSortable) {
         th.classList.add("sortable");
         const isActive = this.#sortKey === col.key;
-        th.textContent = col.label;
+        if (isActive) th.classList.add("sort-active");
         const indicator = document.createElement("span");
         indicator.classList.add("sort-indicator");
         indicator.textContent = isActive ? (this.#sortDir === "asc" ? " ▲" : " ▼") : " ⇅";
-        if (isActive) th.classList.add("sort-active");
         th.appendChild(indicator);
         th.addEventListener("click", () => this.#onHeaderClick(col.key));
-      } else {
-        th.textContent = col.label;
       }
 
       tr.appendChild(th);
@@ -150,7 +203,6 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
       if (this.#sortDir === "asc") {
         this.#sortDir = "desc";
       } else {
-        // third click clears sort
         this.#sortKey = null;
         this.#sortDir = "asc";
       }
@@ -159,40 +211,6 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
       this.#sortDir = "asc";
     }
     this.#render();
-  }
-
-  #filteredData(): TRow[] {
-    if (!this.#filterQuery) return this.#data;
-    return this.#data.filter((row) =>
-      this.#columns.some((col) => {
-        const value = col.format
-          ? col.format(row[col.key])
-          : String(row[col.key] ?? "");
-        return value.toLowerCase().includes(this.#filterQuery);
-      }),
-    );
-  }
-
-  #filteredSortedData(): TRow[] {
-    const data = this.#filteredData();
-    if (!this.#sortKey) return data;
-
-    const key = this.#sortKey;
-    const dir = this.#sortDir;
-    const col = this.#columns.find((c) => c.key === key);
-    const isNumeric = col?.sortType === "number";
-
-    return [...data].sort((a, b) => {
-      const av = a[key] ?? "";
-      const bv = b[key] ?? "";
-      let cmp: number;
-      if (isNumeric) {
-        cmp = (Number(av) || 0) - (Number(bv) || 0);
-      } else {
-        cmp = String(av).localeCompare(String(bv));
-      }
-      return dir === "asc" ? cmp : -cmp;
-    });
   }
 
   #renderBody(): void {
@@ -278,9 +296,15 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     for (const col of this.#visibleColumns()) {
       const td = document.createElement("td");
       const value = row[col.key];
-      td.textContent = col.format ? col.format(value) : String(value ?? "");
+      const rendered = col.render ? col.render(value) : String(value ?? "");
+      if (typeof rendered === "string") {
+        td.textContent = rendered;
+      } else {
+        td.appendChild(rendered);
+      }
       tr.appendChild(td);
     }
     return tr;
   }
 }
+

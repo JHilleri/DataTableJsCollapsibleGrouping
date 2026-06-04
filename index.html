@@ -10,22 +10,27 @@
       import { TableGrouper } from "./src/table.js";
 
       const employees = [
-        { name: "Tiger Nixon",     position: "System Architect", office: "Edinburgh",     age: 61, startDate: "25/04/2011" },
-        { name: "Donna Snider",    position: "System Architect", office: "Edinburgh",     age: 27, startDate: "13/01/2016" },
-        { name: "Caesar Vance",    position: "System Architect", office: "Tokyo",         age: 21, startDate: "12/12/2011" },
-        { name: "Quinn Flynn",     position: "System Architect", office: "Tokyo",         age: 22, startDate: "03/03/2013" },
-        { name: "Garrett Winters", position: "Accountant",       office: "Tokyo",         age: 63, startDate: "25/07/2011" },
-        { name: "Hermione Butler", position: "Accountant",       office: "Tokyo",         age: 47, startDate: "21/03/2012" },
-        { name: "Ashton Cox",      position: "Accountant",       office: "San Francisco", age: 66, startDate: "12/01/2009" },
-        { name: "Brenden Wagner",  position: "Accountant",       office: "San Francisco", age: 28, startDate: "07/06/2011" },
+        { name: "Tiger Nixon",     position: "System Architect", office: "Edinburgh",     age: 61, startDate: "2011-04-25" },
+        { name: "Donna Snider",    position: "System Architect", office: "Edinburgh",     age: 27, startDate: "2016-01-13" },
+        { name: "Caesar Vance",    position: "System Architect", office: "Tokyo",         age: 21, startDate: "2011-12-12" },
+        { name: "Quinn Flynn",     position: "System Architect", office: "Tokyo",         age: 22, startDate: "2013-03-03" },
+        { name: "Garrett Winters", position: "Accountant",       office: "Tokyo",         age: 63, startDate: "2011-07-25" },
+        { name: "Hermione Butler", position: "Accountant",       office: "Tokyo",         age: 47, startDate: "2012-03-21" },
+        { name: "Ashton Cox",      position: "Accountant",       office: "San Francisco", age: 66, startDate: "2009-01-12" },
+        { name: "Brenden Wagner",  position: "Accountant",       office: "San Francisco", age: 28, startDate: "2011-06-07" },
       ];
+
+      const toFrenchDate = (iso) => {
+        const [y, m, d] = iso.split("-");
+        return `${d}/${m}/${y}`;
+      };
 
       const columns = [
         { key: "name",      label: "Name" },
         { key: "position",  label: "Position" },
         { key: "office",    label: "Office" },
-        { key: "age",       label: "Age",        sortType: "number" },
-        { key: "startDate", label: "Start date", sortable: false },
+        { key: "age",       label: "Age" },
+        { key: "startDate", label: "Start date", render: toFrenchDate, sortValue: (iso) => iso },
       ];
 
       const grouper = new TableGrouper(
