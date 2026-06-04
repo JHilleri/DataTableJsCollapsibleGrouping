@@ -67,7 +67,12 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
   }
 
   collapseAll(): void {
-    const tree = this.#buildTree(this.#filteredSortedData(), this.#groupBy, 0, "");
+    const tree = this.#buildTree(
+      this.#filteredSortedData(),
+      this.#groupBy,
+      0,
+      "",
+    );
     for (const path of this.#allGroupPaths(tree)) {
       this.#collapsed.add(path);
     }
@@ -136,7 +141,8 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
         value,
         path,
         level,
-        children: rest.length > 0 ? this.#buildTree(rows, rest, level + 1, path) : [],
+        children:
+          rest.length > 0 ? this.#buildTree(rows, rest, level + 1, path) : [],
         rows: rest.length === 0 ? rows : [],
       };
     });
@@ -179,17 +185,19 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     const value = row[col.key];
     if (!col.render) return String(value ?? "");
     const rendered = col.render(value, row);
-    return typeof rendered === "string" ? rendered : (rendered.textContent ?? "");
+    return typeof rendered === "string"
+      ? rendered
+      : (rendered.textContent ?? "");
   }
 
   #filteredData(): TRow[] {
     const searched = !this.#filterQuery
       ? this.#data
       : this.#data.filter((row) =>
-      this.#columns.some((col) =>
-        this.#cellText(col, row).toLowerCase().includes(this.#filterQuery),
-      ),
-    );
+          this.#columns.some((col) =>
+            this.#cellText(col, row).toLowerCase().includes(this.#filterQuery),
+          ),
+        );
 
     if (!this.#showSelectedOnly) return searched;
     return searched.filter((row) => this.#isRowSelected(row));
@@ -207,7 +215,10 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     const sortKeys = new Map<TRow, string | number>(
       data.map((row) => {
         const raw = row[key];
-        return [row, col.sortValue ? col.sortValue(raw) : (raw as string | number)];
+        return [
+          row,
+          col.sortValue ? col.sortValue(raw) : (raw as string | number),
+        ];
       }),
     );
 
@@ -249,7 +260,11 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
         if (isActive) th.classList.add("sort-active");
         const indicator = document.createElement("span");
         indicator.classList.add("sort-indicator");
-        indicator.textContent = isActive ? (this.#sortDir === "asc" ? " ▲" : " ▼") : " ⇅";
+        indicator.textContent = isActive
+          ? this.#sortDir === "asc"
+            ? " ▲"
+            : " ▼"
+          : " ⇅";
         th.appendChild(indicator);
         th.addEventListener("click", () => this.#onHeaderClick(col.key));
       }
@@ -297,14 +312,18 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
   ): void {
     for (const node of nodes) {
       const isCollapsed = this.#collapsed.has(node.path);
-      container.appendChild(this.#createGroupRow(node, isCollapsed, parentVisible));
+      container.appendChild(
+        this.#createGroupRow(node, isCollapsed, parentVisible),
+      );
 
       const childrenVisible = parentVisible && !isCollapsed;
       if (node.children.length > 0) {
         this.#appendGroupNodes(node.children, container, childrenVisible);
       } else {
         for (const row of node.rows) {
-          container.appendChild(this.#createDataRow(row, childrenVisible, node.level + 1));
+          container.appendChild(
+            this.#createDataRow(row, childrenVisible, node.level + 1),
+          );
         }
       }
     }
@@ -349,8 +368,10 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     const selectGroup = document.createElement("input");
     selectGroup.type = "checkbox";
     selectGroup.classList.add("group-select");
-    selectGroup.checked = selectedCount > 0 && selectedCount === groupRows.length;
-    selectGroup.indeterminate = selectedCount > 0 && selectedCount < groupRows.length;
+    selectGroup.checked =
+      selectedCount > 0 && selectedCount === groupRows.length;
+    selectGroup.indeterminate =
+      selectedCount > 0 && selectedCount < groupRows.length;
 
     selectGroup.addEventListener("change", () => {
       for (const row of groupRows) {
@@ -375,7 +396,11 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     return tr;
   }
 
-  #createDataRow(row: TRow, visible: boolean, level: number): HTMLTableRowElement {
+  #createDataRow(
+    row: TRow,
+    visible: boolean,
+    level: number,
+  ): HTMLTableRowElement {
     const tr = document.createElement("tr");
     tr.classList.add("data-row");
     tr.setAttribute("data-group-level", String(level));
@@ -406,7 +431,9 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     for (const col of this.#visibleColumns()) {
       const td = document.createElement("td");
       const value = row[col.key];
-      const rendered = col.render ? col.render(value, row) : String(value ?? "");
+      const rendered = col.render
+        ? col.render(value, row)
+        : String(value ?? "");
       if (typeof rendered === "string") {
         td.textContent = rendered;
       } else {
@@ -417,4 +444,3 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     return tr;
   }
 }
-

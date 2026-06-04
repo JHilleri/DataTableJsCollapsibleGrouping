@@ -10,14 +10,70 @@
       import { TableGrouper } from "./src/table.js";
 
       const employees = [
-        { name: "Tiger Nixon",     position: "System Architect", office: "Edinburgh",     age: 61, startDate: "2011-04-25", checked: false },
-        { name: "Donna Snider",    position: "System Architect", office: "Edinburgh",     age: 27, startDate: "2016-01-13", checked: false },
-        { name: "Caesar Vance",    position: "System Architect", office: "Tokyo",         age: 21, startDate: "2011-12-12", checked: false },
-        { name: "Quinn Flynn",     position: "System Architect", office: "Tokyo",         age: 22, startDate: "2013-03-03", checked: false },
-        { name: "Garrett Winters", position: "Accountant",       office: "Tokyo",         age: 63, startDate: "2011-07-25", checked: false },
-        { name: "Hermione Butler", position: "Accountant",       office: "Tokyo",         age: 47, startDate: "2012-03-21", checked: false },
-        { name: "Ashton Cox",      position: "Accountant",       office: "San Francisco", age: 66, startDate: "2009-01-12", checked: false },
-        { name: "Brenden Wagner",  position: "Accountant",       office: "San Francisco", age: 28, startDate: "2011-06-07", checked: false },
+        {
+          name: "Tiger Nixon",
+          position: "System Architect",
+          office: "Edinburgh",
+          age: 61,
+          startDate: "2011-04-25",
+          checked: false,
+        },
+        {
+          name: "Donna Snider",
+          position: "System Architect",
+          office: "Edinburgh",
+          age: 27,
+          startDate: "2016-01-13",
+          checked: false,
+        },
+        {
+          name: "Caesar Vance",
+          position: "System Architect",
+          office: "Tokyo",
+          age: 21,
+          startDate: "2011-12-12",
+          checked: false,
+        },
+        {
+          name: "Quinn Flynn",
+          position: "System Architect",
+          office: "Tokyo",
+          age: 22,
+          startDate: "2013-03-03",
+          checked: false,
+        },
+        {
+          name: "Garrett Winters",
+          position: "Accountant",
+          office: "Tokyo",
+          age: 63,
+          startDate: "2011-07-25",
+          checked: false,
+        },
+        {
+          name: "Hermione Butler",
+          position: "Accountant",
+          office: "Tokyo",
+          age: 47,
+          startDate: "2012-03-21",
+          checked: false,
+        },
+        {
+          name: "Ashton Cox",
+          position: "Accountant",
+          office: "San Francisco",
+          age: 66,
+          startDate: "2009-01-12",
+          checked: false,
+        },
+        {
+          name: "Brenden Wagner",
+          position: "Accountant",
+          office: "San Francisco",
+          age: 28,
+          startDate: "2011-06-07",
+          checked: false,
+        },
       ];
 
       const toFrenchDate = (iso) => {
@@ -26,10 +82,10 @@
       };
 
       const columns = [
-        { key: "name",      label: "Name" },
-        { key: "position",  label: "Position" },
-        { key: "office",    label: "Office" },
-        { key: "age",       label: "Age" },
+        { key: "name", label: "Name" },
+        { key: "position", label: "Position" },
+        { key: "office", label: "Office" },
+        { key: "age", label: "Age" },
         {
           key: "checked",
           label: "Checked",
@@ -44,13 +100,19 @@
           },
           sortValue: (value) => (value ? 1 : 0),
         },
-        { key: "startDate", label: "Start date", render: toFrenchDate, sortValue: (iso) => iso },
+        {
+          key: "startDate",
+          label: "Start date",
+          render: toFrenchDate,
+          sortValue: (iso) => iso,
+        },
       ];
 
-      const grouper = new TableGrouper(
-        document.getElementById("example"),
-        { data: employees, columns, groupBy: ["position", "office"] },
-      );
+      const grouper = new TableGrouper(document.getElementById("example"), {
+        data: employees,
+        columns,
+        groupBy: ["position", "office"],
+      });
 
       window.grouper = grouper; // for debugging
 
@@ -58,23 +120,41 @@
         grouper.search(e.target.value);
       });
 
-      document.getElementById("collapse-all").addEventListener("click", () => grouper.collapseAll());
-      document.getElementById("expand-all").addEventListener("click", () => grouper.expandAll());
-      document.getElementById("select-all").addEventListener("click", () => grouper.selectAllVisible());
-      document.getElementById("deselect-all").addEventListener("click", () => grouper.deselectAllVisible());
-      document.getElementById("show-selected-only").addEventListener("change", (e) => {
-        grouper.setShowSelectedOnly(e.target.checked);
-      });
+      document
+        .getElementById("collapse-all")
+        .addEventListener("click", () => grouper.collapseAll());
+      document
+        .getElementById("expand-all")
+        .addEventListener("click", () => grouper.expandAll());
+      document
+        .getElementById("select-all")
+        .addEventListener("click", () => grouper.selectAllVisible());
+      document
+        .getElementById("deselect-all")
+        .addEventListener("click", () => grouper.deselectAllVisible());
+      document
+        .getElementById("show-selected-only")
+        .addEventListener("change", (e) => {
+          grouper.setShowSelectedOnly(e.target.checked);
+        });
 
       let groupLevel = 2;
-      document.getElementById("toggle-grouping").addEventListener("click", () => {
-        groupLevel = (groupLevel + 1) % 3;
-        switch (groupLevel) {
-          case 0: grouper.setGroupBy([]);                          break;
-          case 1: grouper.setGroupBy(["position"]);               break;
-          case 2: grouper.setGroupBy(["position", "office"]);     break;
-        }
-      });
+      document
+        .getElementById("toggle-grouping")
+        .addEventListener("click", () => {
+          groupLevel = (groupLevel + 1) % 3;
+          switch (groupLevel) {
+            case 0:
+              grouper.setGroupBy([]);
+              break;
+            case 1:
+              grouper.setGroupBy(["position"]);
+              break;
+            case 2:
+              grouper.setGroupBy(["position", "office"]);
+              break;
+          }
+        });
     </script>
   </head>
   <body>
@@ -84,10 +164,18 @@
       <button id="toggle-grouping">Toggle Grouping</button>
       <button id="select-all">Select All</button>
       <button id="deselect-all">Deselect All</button>
-      <label><input id="show-selected-only" type="checkbox" /> Show selected only</label>
+      <label
+        ><input id="show-selected-only" type="checkbox" /> Show selected
+        only</label
+      >
     </div>
     <div>
-      <input id="search" type="search" placeholder="Search…" style="margin: 0.5em 0; padding: 0.4em 0.6em; width: 20em;" />
+      <input
+        id="search"
+        type="search"
+        placeholder="Search…"
+        style="margin: 0.5em 0; padding: 0.4em 0.6em; width: 20em"
+      />
     </div>
     <table id="example" class="display" style="width: 100%"></table>
   </body>
