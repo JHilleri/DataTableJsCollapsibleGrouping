@@ -49,6 +49,8 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
   #filterQuery = "";
   #sortKey: keyof TRow | null = null;
   #sortDir: SortDir = "asc";
+  #pageSize = 5;
+  #currentPage = 0;
   #nextElementId = 0;
 
   constructor(table: HTMLTableElement, options: TableGrouperOptions<TRow>) {
@@ -63,6 +65,7 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
 
   search(query: string): void {
     this.#filterQuery = query.trim().toLowerCase();
+    this.#currentPage = 0;
     this.#renderBody();
   }
 
@@ -87,6 +90,7 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
   setGroupBy(keys: (keyof TRow)[]): void {
     this.#collapsed.clear();
     this.#groupBy = [...keys];
+    this.#currentPage = 0;
     this.#render();
   }
 
@@ -106,6 +110,40 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
 
   setShowSelectedOnly(enabled: boolean): void {
     this.#showSelectedOnly = enabled;
+    this.#currentPage = 0;
+    this.#renderBody();
+  }
+
+  setPage(page: number): void {
+    this.#currentPage = Number.isFinite(page) ? Math.floor(page) : 0;
+    this.#clampCurrentPage();
+    this.#renderBody();
+  }
+
+  nextPage(): void {
+    this.setPage(this.#currentPage + 1);
+  }
+
+  previousPage(): void {
+    this.setPage(this.#currentPage - 1);
+  }
+
+  getCurrentPage(): number {
+    return this.#currentPage;
+  }
+
+  getPageCount(): number {
+    return this.#getPageCountForRows(this.#filteredSortedData().length);
+  }
+
+  getPageSize(): number {
+    return this.#pageSize;
+  }
+
+  setPageSize(size: number): void {
+    const nextSize = Number.isFinite(size) ? Math.floor(size) : 1;
+    this.#pageSize = Math.max(1, nextSize);
+    this.#currentPage = 0;
     this.#renderBody();
   }
 
@@ -178,6 +216,35 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
   #newElementId(prefix: string): string {
     this.#nextElementId += 1;
     return `${prefix}-${this.#nextElementId}`;
+  }
+
+  #getPageCountForRows(totalRows: number): number {
+    return Math.max(1, Math.ceil(totalRows / this.#pageSize));
+  }
+
+  #clampCurrentPage(totalRows?: number): void {
+    const rowCount = totalRows ?? this.#filteredSortedData().length;
+    const lastPage = this.#getPageCountForRows(rowCount) - 1;
+    this.#currentPage = Math.max(0, Math.min(this.#currentPage, lastPage));
+  }
+
+  #getPageWindow(totalRows: number): { start: number; end: number } {
+    this.#clampCurrentPage(totalRows);
+    const start = this.#currentPage * this.#pageSize;
+    return { start, end: start + this.#pageSize };
+  }
+
+  #emitRenderState(totalRows: number): void {
+    this.#table.dispatchEvent(
+      new CustomEvent("tablegrouper:render", {
+        detail: {
+          currentPage: this.#currentPage,
+          pageCount: this.#getPageCountForRows(totalRows),
+          pageSize: this.#pageSize,
+          totalRows,
+        },
+      }),
+    );
   }
 
   /** Extract a plain-text representation of a cell for search matching. */
@@ -285,6 +352,7 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
       this.#sortKey = key;
       this.#sortDir = "asc";
     }
+    this.#currentPage = 0;
     this.#render();
   }
 
@@ -292,25 +360,33 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     const tbody = this.#table.tBodies.item(0) ?? this.#table.createTBody();
     const fragment = document.createDocumentFragment();
     const data = this.#filteredSortedData();
+    const { start, end } = this.#getPageWindow(data.length);
+    const pageRows = data.slice(start, end);
 
     if (this.#groupBy.length === 0) {
-      for (const row of data) {
+      for (const row of pageRows) {
         fragment.appendChild(this.#createDataRow(row, true, 0));
       }
     } else {
       const tree = this.#buildTree(data, this.#groupBy, 0, "");
-      this.#appendGroupNodes(tree, fragment, true);
+      const pageRowSet = new Set<TRow>(pageRows);
+      this.#appendGroupNodes(tree, fragment, true, pageRowSet);
     }
 
     tbody.replaceChildren(fragment);
+    this.#emitRenderState(data.length);
   }
 
   #appendGroupNodes(
     nodes: GroupNode<TRow>[],
     container: DocumentFragment | HTMLTableSectionElement,
     parentVisible: boolean,
+    pageRowSet: Set<TRow>,
   ): void {
     for (const node of nodes) {
+      const hasPageRows = this.#groupHasPageRows(node, pageRowSet);
+      if (!hasPageRows) continue;
+
       const isCollapsed = this.#collapsed.has(node.path);
       container.appendChild(
         this.#createGroupRow(node, isCollapsed, parentVisible),
@@ -318,15 +394,28 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
 
       const childrenVisible = parentVisible && !isCollapsed;
       if (node.children.length > 0) {
-        this.#appendGroupNodes(node.children, container, childrenVisible);
+        this.#appendGroupNodes(
+          node.children,
+          container,
+          childrenVisible,
+          pageRowSet,
+        );
       } else {
         for (const row of node.rows) {
+          if (!pageRowSet.has(row)) continue;
           container.appendChild(
             this.#createDataRow(row, childrenVisible, node.level + 1),
           );
         }
       }
     }
+  }
+
+  #groupHasPageRows(node: GroupNode<TRow>, pageRowSet: Set<TRow>): boolean {
+    if (node.children.length === 0) {
+      return node.rows.some((row) => pageRowSet.has(row));
+    }
+    return node.children.some((child) => this.#groupHasPageRows(child, pageRowSet));
   }
 
   #createGroupRow(

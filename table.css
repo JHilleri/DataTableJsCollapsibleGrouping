@@ -33,6 +33,42 @@ table.display tbody tr:hover {
   gap: 0.35em;
 }
 
+#pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75em;
+  margin: 0.85em 0 0.5em;
+}
+
+#page-status {
+  min-width: 8em;
+  text-align: center;
+  font-weight: 600;
+  color: #2b3a4a;
+}
+
+#pagination button {
+  border: 1px solid #c7d2de;
+  background: #ffffff;
+  color: #1f2a36;
+  padding: 0.35em 0.75em;
+  border-radius: 0.35em;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+#pagination button:hover:not(:disabled) {
+  background: #f2f8ff;
+  border-color: #9cb7d4;
+}
+
+#pagination button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 /* Indent using CSS variable set per-row — supports unlimited nesting depth */
 tr.group-row[data-group-level] > td:first-child,
 tr.data-row[data-group-level] > td:nth-child(2) {
