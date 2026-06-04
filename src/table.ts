@@ -1,166 +1,206 @@
-import type { Api, ApiRowsMethods, Config } from "datatables.net-dt";
-import DataTable from "datatables.net-rowgroup-dt";
-
-class RowGroupData {
-  parent?: RowGroupData;
-  row: HTMLTableRowElement;
-  #children: Set<RowGroupData>;
-  #input: HTMLInputElement | undefined;
-
-  get parents() {
-    return (function* (current: RowGroupData): Iterable<RowGroupData> {
-      while (current.parent) {
-        current = current.parent;
-        yield current;
-      }
-    })(this);
-  }
-
-  get collapsed() {
-    return this.#input?.checked === false;
-  }
-
-  set collapsed(value: boolean) {
-    if (this.#input) {
-      this.#input.checked = !value;
-    }
-  }
-
-  get visible() {
-    return ![...this.parents].some((p) => p.collapsed);
-  }
-
-  constructor(row: HTMLTableRowElement, parent?: RowGroupData) {
-    this.row = row;
-    this.parent = parent;
-    this.#children = new Set<RowGroupData>();
-
-    if (parent) {
-      parent.#children.add(this);
-    }
-
-    this.#input = row.querySelector("input[type=checkbox]") ?? undefined;
-  }
-
-  update() {
-    if (this.visible) {
-      this.row.style.display = "";
-    } else {
-      this.row.style.display = "none";
-    }
-    for (const child of this.#children) {
-      child.update();
-    }
-  }
-
-  setParent(parent: RowGroupData | undefined) {
-    if (this.parent) {
-      this.parent.#children.delete(this);
-    }
-    this.parent = parent;
-    if (parent) {
-      parent.#children.add(this);
-    }
-  }
+export interface ColumnDef<TRow> {
+  key: keyof TRow;
+  label: string;
+  format?: (value: TRow[keyof TRow]) => string;
 }
 
-export class DataTableWithRowGroup {
-  table: HTMLTableElement;
-  api: Api<any>;
-  #rowData = new WeakMap<HTMLTableRowElement, RowGroupData>();
+export interface TableGrouperOptions<TRow> {
+  data: TRow[];
+  columns: ColumnDef<TRow>[];
+  groupBy: (keyof TRow)[];
+}
 
-  static #nextId = 0;
+interface GroupNode<TRow> {
+  value: string;
+  /** Null-char-separated path from root, used as a unique key in the collapsed Set */
+  path: string;
+  level: number;
+  children: GroupNode<TRow>[];
+  rows: TRow[];
+}
 
-  constructor(
-    table: HTMLTableElement,
-    options: Exclude<Config, "rowGroup">,
-    rowGroup: (number | string)[],
-  ) {
-    this.table = table;
-    const rowGroupOptions = this.#buildRowGroupOptions(table, rowGroup);
-    this.api = new DataTable(table, {
-      ...options,
-      rowGroup: rowGroupOptions,
+export class TableGrouper<TRow extends Record<string, unknown>> {
+  #table: HTMLTableElement;
+  #data: TRow[];
+  #columns: ColumnDef<TRow>[];
+  #groupBy: (keyof TRow)[];
+  #collapsed = new Set<string>();
+
+  constructor(table: HTMLTableElement, options: TableGrouperOptions<TRow>) {
+    this.#table = table;
+    this.#data = options.data;
+    this.#columns = options.columns;
+    this.#groupBy = [...options.groupBy];
+    this.#render();
+  }
+
+  collapseAll(): void {
+    const tree = this.#buildTree(this.#data, this.#groupBy, 0, "");
+    for (const path of this.#allGroupPaths(tree)) {
+      this.#collapsed.add(path);
+    }
+    this.#renderBody();
+  }
+
+  expandAll(): void {
+    this.#collapsed.clear();
+    this.#renderBody();
+  }
+
+  setGroupBy(keys: (keyof TRow)[]): void {
+    this.#collapsed.clear();
+    this.#groupBy = [...keys];
+    this.#render();
+  }
+
+  #buildTree(
+    data: TRow[],
+    groupKeys: (keyof TRow)[],
+    level: number,
+    parentPath: string,
+  ): GroupNode<TRow>[] {
+    if (groupKeys.length === 0) return [];
+
+    const key = groupKeys[0]!;
+    const rest = groupKeys.slice(1);
+    const grouped = new Map<string, TRow[]>();
+
+    for (const row of data) {
+      const value = String(row[key] ?? "");
+      let bucket = grouped.get(value);
+      if (!bucket) {
+        bucket = [];
+        grouped.set(value, bucket);
+      }
+      bucket.push(row);
+    }
+
+    return [...grouped.entries()].map(([value, rows]) => {
+      const path = parentPath ? `${parentPath}\0${value}` : value;
+      return {
+        value,
+        path,
+        level,
+        children: rest.length > 0 ? this.#buildTree(rows, rest, level + 1, path) : [],
+        rows: rest.length === 0 ? rows : [],
+      };
     });
   }
 
-  collapseAll() {
-    this.#setTableCollapseState(true);
-  }
-
-  expandAll() {
-    this.#setTableCollapseState(false);
-  }
-
-  #getRowData(row: HTMLTableRowElement): RowGroupData {
-    const existingData = this.#rowData.get(row);
-    if (!existingData) {
-      const newData = new RowGroupData(row);
-      this.#rowData.set(row, newData);
-      return newData;
+  #allGroupPaths(nodes: GroupNode<TRow>[]): string[] {
+    const paths: string[] = [];
+    for (const node of nodes) {
+      paths.push(node.path);
+      paths.push(...this.#allGroupPaths(node.children));
     }
-    return existingData;
+    return paths;
   }
 
-  #setTableCollapseState(collapsed: boolean) {
-    for (const row of this.table.querySelectorAll("tr[data-group-level]")) {
-      const rowData = this.#getRowData(row as HTMLTableRowElement);
-      rowData.collapsed = collapsed;
-    }
+  #visibleColumns(): ColumnDef<TRow>[] {
+    return this.#columns.filter((c) => !this.#groupBy.includes(c.key));
+  }
 
-    for (const row of this.table.querySelectorAll("tr[data-group-level='0']")) {
-      const rowData = this.#getRowData(row as HTMLTableRowElement);
-      rowData.update();
+  #render(): void {
+    this.#renderHead();
+    this.#renderBody();
+  }
+
+  #renderHead(): void {
+    const thead = this.#table.tHead ?? this.#table.createTHead();
+    thead.innerHTML = "";
+    const tr = thead.insertRow();
+    for (const col of this.#visibleColumns()) {
+      const th = document.createElement("th");
+      th.textContent = col.label;
+      tr.appendChild(th);
     }
   }
 
-  #buildRowGroupOptions(
-    table: HTMLTableElement,
-    rowGroup: (number | string)[],
-  ): Config["rowGroup"] {
-    return {
-      dataSrc: rowGroup,
-      startRender: (rowsAsRow, group, level) => {
-        const rows = rowsAsRow as unknown as ApiRowsMethods<any>;
-        const nodes = rows.nodes().toArray() as HTMLTableRowElement[];
-        const children = nodes.map((n) => this.#getRowData(n));
+  #renderBody(): void {
+    const tbody = this.#table.tBodies.item(0) ?? this.#table.createTBody();
+    const fragment = document.createDocumentFragment();
 
-        const uniqueId = DataTableWithRowGroup.#nextId++;
-        const displayInput = document.createElement("input");
-        displayInput.type = "checkbox";
-        displayInput.checked = true;
-        displayInput.id = `group-toggle-${uniqueId}`;
-        displayInput.setAttribute("data-collapse-toggle-for", group);
-        displayInput.classList.add("group-toggle");
+    if (this.#groupBy.length === 0) {
+      for (const row of this.#data) {
+        fragment.appendChild(this.#createDataRow(row, true, 0));
+      }
+    } else {
+      const tree = this.#buildTree(this.#data, this.#groupBy, 0, "");
+      this.#appendGroupNodes(tree, fragment, true);
+    }
 
-        const label = document.createElement("label");
-        label.htmlFor = displayInput.id;
-        label.textContent = `Group: ${group} (Level: ${level})`;
+    tbody.replaceChildren(fragment);
+  }
 
-        const cell = document.createElement("td");
-        cell.colSpan = table.querySelectorAll("thead th").length;
-        cell.appendChild(displayInput);
-        cell.appendChild(label);
+  #appendGroupNodes(
+    nodes: GroupNode<TRow>[],
+    container: DocumentFragment | HTMLTableSectionElement,
+    parentVisible: boolean,
+  ): void {
+    for (const node of nodes) {
+      const isCollapsed = this.#collapsed.has(node.path);
+      container.appendChild(this.#createGroupRow(node, isCollapsed, parentVisible));
 
-        const row = document.createElement("tr");
-        row.setAttribute("data-group-level", String(level));
-        row.appendChild(cell);
-
-        const rowData = this.#getRowData(row);
-
-        if (children.length > 0) {
-          rowData.setParent(children[0].parent);
-
-          for (const child of children) {
-            child.setParent(rowData);
-            child.row.setAttribute("data-group-level", String(level + 1));
-          }
+      const childrenVisible = parentVisible && !isCollapsed;
+      if (node.children.length > 0) {
+        this.#appendGroupNodes(node.children, container, childrenVisible);
+      } else {
+        for (const row of node.rows) {
+          container.appendChild(this.#createDataRow(row, childrenVisible, node.level + 1));
         }
+      }
+    }
+  }
 
-        displayInput.addEventListener("change", () => rowData.update());
+  #createGroupRow(
+    node: GroupNode<TRow>,
+    isCollapsed: boolean,
+    visible: boolean,
+  ): HTMLTableRowElement {
+    const colCount = Math.max(1, this.#visibleColumns().length);
+    const tr = document.createElement("tr");
+    tr.setAttribute("data-group-level", String(node.level));
+    tr.style.setProperty("--group-level", String(node.level));
+    if (!visible) tr.style.display = "none";
 
-        return row;
-      },
-    };
+    const td = document.createElement("td");
+    td.colSpan = colCount;
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = !isCollapsed;
+    checkbox.classList.add("group-toggle");
+
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) {
+        this.#collapsed.delete(node.path);
+      } else {
+        this.#collapsed.add(node.path);
+      }
+      this.#renderBody();
+    });
+
+    const label = document.createElement("label");
+    label.textContent = ` ${node.value}`;
+
+    td.appendChild(checkbox);
+    td.appendChild(label);
+    tr.appendChild(td);
+    return tr;
+  }
+
+  #createDataRow(row: TRow, visible: boolean, level: number): HTMLTableRowElement {
+    const tr = document.createElement("tr");
+    tr.setAttribute("data-group-level", String(level));
+    tr.style.setProperty("--group-level", String(level));
+    if (!visible) tr.style.display = "none";
+
+    for (const col of this.#visibleColumns()) {
+      const td = document.createElement("td");
+      const value = row[col.key];
+      td.textContent = col.format ? col.format(value) : String(value ?? "");
+      tr.appendChild(td);
+    }
+    return tr;
   }
 }

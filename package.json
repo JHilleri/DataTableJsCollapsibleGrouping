@@ -9,16 +9,9 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
-  "dependencies": {
-    "datatables.net-buttons-dt": "^3.2.6",
-    "datatables.net-dt": "^2.3.8",
-    "datatables.net-rowgroup-dt": "^1.6.0",
-    "jquery": "^4.0.0",
-    "prettier": "^3.8.3"
-  },
   "devDependencies": {
-    "@types/jquery": "^4.0.0",
     "@typescript/native-preview": "^7.0.0-dev.20260421.2",
+    "prettier": "^3.8.3",
     "vite": "^8.0.14"
   }
 }

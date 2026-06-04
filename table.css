@@ -1,34 +1,57 @@
-[data-group-level="0"]>td:first-child {
-  padding-left: 0.5em;
+/* Basic table layout */
+table.display {
+  border-collapse: collapse;
+  width: 100%;
 }
 
-[data-group-level="1"]>td:first-child {
-  padding-left: 1.5em;
+table.display th,
+table.display td {
+  padding: 0.5em 1em;
+  text-align: left;
+  border-bottom: 1px solid #ddd;
 }
-[data-group-level="2"]>td:first-child {
-  padding-left: 2.5em;
+
+table.display thead tr {
+  background-color: #f0f0f0;
+  font-weight: bold;
+}
+
+table.display tbody tr:hover {
+  background-color: #f9f9f9;
+}
+
+/* Indent using CSS variable set per-row — supports unlimited nesting depth */
+tr[data-group-level] > td:first-child {
+  padding-left: calc(var(--group-level, 0) * 1.5em + 0.5em);
 }
 
 input.group-toggle {
-    appearance: none;
-    width: 1em;
-    height: 1em;
+  appearance: none;
+  width: 1em;
+  height: 1em;
+  cursor: pointer;
+  vertical-align: middle;
 }
 
 input.group-toggle:checked::after {
-    content: "▼";
-    display: inline-block;
-    font-size: 0.8em;
-    line-height: 1em;
-    text-align: center;
-    width: 100%;
+  content: "▼";
+  display: inline-block;
+  font-size: 0.8em;
+  line-height: 1em;
+  text-align: center;
+  width: 100%;
 }
 
 input.group-toggle:not(:checked)::after {
-    content: "▶";
-    display: inline-block;
-    font-size: 0.8em;
-    line-height: 1em;
-    text-align: center;
-    width: 100%;
+  content: "▶";
+  display: inline-block;
+  font-size: 0.8em;
+  line-height: 1em;
+  text-align: center;
+  width: 100%;
+}
+
+label {
+  cursor: pointer;
+  user-select: none;
 }
