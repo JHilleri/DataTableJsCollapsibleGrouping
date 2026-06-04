@@ -2,6 +2,10 @@ export interface ColumnDef<TRow> {
   key: keyof TRow;
   label: string;
   format?: (value: TRow[keyof TRow]) => string;
+  /** Enable sorting on this column. Defaults to true. */
+  sortable?: boolean;
+  /** How to compare values. Defaults to 'string'. */
+  sortType?: "string" | "number";
 }
 
 export interface TableGrouperOptions<TRow> {
@@ -19,6 +23,8 @@ interface GroupNode<TRow> {
   rows: TRow[];
 }
 
+type SortDir = "asc" | "desc";
+
 export class TableGrouper<TRow extends Record<string, unknown>> {
   #table: HTMLTableElement;
   #data: TRow[];
@@ -26,6 +32,8 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
   #groupBy: (keyof TRow)[];
   #collapsed = new Set<string>();
   #filterQuery = "";
+  #sortKey: keyof TRow | null = null;
+  #sortDir: SortDir = "asc";
 
   constructor(table: HTMLTableElement, options: TableGrouperOptions<TRow>) {
     this.#table = table;
@@ -41,7 +49,7 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
   }
 
   collapseAll(): void {
-    const tree = this.#buildTree(this.#data, this.#groupBy, 0, "");
+    const tree = this.#buildTree(this.#filteredSortedData(), this.#groupBy, 0, "");
     for (const path of this.#allGroupPaths(tree)) {
       this.#collapsed.add(path);
     }
@@ -117,9 +125,40 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     const tr = thead.insertRow();
     for (const col of this.#visibleColumns()) {
       const th = document.createElement("th");
-      th.textContent = col.label;
+      const isSortable = col.sortable !== false;
+
+      if (isSortable) {
+        th.classList.add("sortable");
+        const isActive = this.#sortKey === col.key;
+        th.textContent = col.label;
+        const indicator = document.createElement("span");
+        indicator.classList.add("sort-indicator");
+        indicator.textContent = isActive ? (this.#sortDir === "asc" ? " ▲" : " ▼") : " ⇅";
+        if (isActive) th.classList.add("sort-active");
+        th.appendChild(indicator);
+        th.addEventListener("click", () => this.#onHeaderClick(col.key));
+      } else {
+        th.textContent = col.label;
+      }
+
       tr.appendChild(th);
     }
+  }
+
+  #onHeaderClick(key: keyof TRow): void {
+    if (this.#sortKey === key) {
+      if (this.#sortDir === "asc") {
+        this.#sortDir = "desc";
+      } else {
+        // third click clears sort
+        this.#sortKey = null;
+        this.#sortDir = "asc";
+      }
+    } else {
+      this.#sortKey = key;
+      this.#sortDir = "asc";
+    }
+    this.#render();
   }
 
   #filteredData(): TRow[] {
@@ -134,10 +173,32 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     );
   }
 
+  #filteredSortedData(): TRow[] {
+    const data = this.#filteredData();
+    if (!this.#sortKey) return data;
+
+    const key = this.#sortKey;
+    const dir = this.#sortDir;
+    const col = this.#columns.find((c) => c.key === key);
+    const isNumeric = col?.sortType === "number";
+
+    return [...data].sort((a, b) => {
+      const av = a[key] ?? "";
+      const bv = b[key] ?? "";
+      let cmp: number;
+      if (isNumeric) {
+        cmp = (Number(av) || 0) - (Number(bv) || 0);
+      } else {
+        cmp = String(av).localeCompare(String(bv));
+      }
+      return dir === "asc" ? cmp : -cmp;
+    });
+  }
+
   #renderBody(): void {
     const tbody = this.#table.tBodies.item(0) ?? this.#table.createTBody();
     const fragment = document.createDocumentFragment();
-    const data = this.#filteredData();
+    const data = this.#filteredSortedData();
 
     if (this.#groupBy.length === 0) {
       for (const row of data) {

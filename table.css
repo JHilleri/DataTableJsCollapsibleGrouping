@@ -55,3 +55,26 @@ label {
   cursor: pointer;
   user-select: none;
 }
+
+th.sortable {
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+th.sortable:hover {
+  background-color: #e0e0e0;
+}
+
+th.sort-active {
+  background-color: #d8ecff;
+}
+
+.sort-indicator {
+  opacity: 0.4;
+  font-size: 0.8em;
+}
+
+th.sort-active .sort-indicator {
+  opacity: 1;
+}
