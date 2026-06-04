@@ -20,8 +20,22 @@ table.display tbody tr:hover {
   background-color: #f9f9f9;
 }
 
+#toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  align-items: center;
+}
+
+#toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
 /* Indent using CSS variable set per-row — supports unlimited nesting depth */
-tr[data-group-level] > td:first-child {
+tr.group-row[data-group-level] > td:first-child,
+tr.data-row[data-group-level] > td:nth-child(2) {
   padding-left: calc(var(--group-level, 0) * 1.5em + 0.5em);
 }
 
@@ -31,6 +45,28 @@ input.group-toggle {
   height: 1em;
   cursor: pointer;
   vertical-align: middle;
+  margin-right: 0.35em;
+}
+
+input.group-select,
+input.row-select {
+  width: 1em;
+  height: 1em;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+input.group-select {
+  margin-right: 0.35em;
+}
+
+.selection-col {
+  width: 4.5em;
+  white-space: nowrap;
+}
+
+tr.row-selected {
+  background-color: #eef7ff;
 }
 
 input.group-toggle:checked::after {

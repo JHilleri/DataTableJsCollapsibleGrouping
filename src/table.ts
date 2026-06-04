@@ -22,6 +22,7 @@ export interface TableGrouperOptions<TRow> {
   data: TRow[];
   columns: ColumnDef<TRow>[];
   groupBy: (keyof TRow)[];
+  rowId?: (row: TRow, index: number) => string;
 }
 
 interface GroupNode<TRow> {
@@ -40,16 +41,23 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
   #data: TRow[];
   #columns: ColumnDef<TRow>[];
   #groupBy: (keyof TRow)[];
+  #rowId?: (row: TRow, index: number) => string;
+  #rowIndexByRef = new WeakMap<TRow, number>();
   #collapsed = new Set<string>();
+  #selectedRows = new Set<string>();
+  #showSelectedOnly = false;
   #filterQuery = "";
   #sortKey: keyof TRow | null = null;
   #sortDir: SortDir = "asc";
+  #nextElementId = 0;
 
   constructor(table: HTMLTableElement, options: TableGrouperOptions<TRow>) {
     this.#table = table;
     this.#data = options.data;
     this.#columns = options.columns;
     this.#groupBy = [...options.groupBy];
+    this.#rowId = options.rowId;
+    this.#data.forEach((row, index) => this.#rowIndexByRef.set(row, index));
     this.#render();
   }
 
@@ -75,6 +83,29 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     this.#collapsed.clear();
     this.#groupBy = [...keys];
     this.#render();
+  }
+
+  selectAllVisible(): void {
+    for (const row of this.#filteredSortedData()) {
+      this.#selectedRows.add(this.#rowKey(row));
+    }
+    this.#renderBody();
+  }
+
+  deselectAllVisible(): void {
+    for (const row of this.#filteredSortedData()) {
+      this.#selectedRows.delete(this.#rowKey(row));
+    }
+    this.#renderBody();
+  }
+
+  setShowSelectedOnly(enabled: boolean): void {
+    this.#showSelectedOnly = enabled;
+    this.#renderBody();
+  }
+
+  getSelectedCount(): number {
+    return this.#selectedRows.size;
   }
 
   #buildTree(
@@ -124,6 +155,25 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     return this.#columns.filter((c) => !this.#groupBy.includes(c.key));
   }
 
+  #rowKey(row: TRow): string {
+    const index = this.#rowIndexByRef.get(row) ?? -1;
+    return this.#rowId ? this.#rowId(row, index) : String(index);
+  }
+
+  #isRowSelected(row: TRow): boolean {
+    return this.#selectedRows.has(this.#rowKey(row));
+  }
+
+  #collectRowsFromGroup(node: GroupNode<TRow>): TRow[] {
+    if (node.children.length === 0) return node.rows;
+    return node.children.flatMap((child) => this.#collectRowsFromGroup(child));
+  }
+
+  #newElementId(prefix: string): string {
+    this.#nextElementId += 1;
+    return `${prefix}-${this.#nextElementId}`;
+  }
+
   /** Extract a plain-text representation of a cell for search matching. */
   #cellText(col: ColumnDef<TRow>, row: TRow): string {
     const value = row[col.key];
@@ -133,12 +183,16 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
   }
 
   #filteredData(): TRow[] {
-    if (!this.#filterQuery) return this.#data;
-    return this.#data.filter((row) =>
+    const searched = !this.#filterQuery
+      ? this.#data
+      : this.#data.filter((row) =>
       this.#columns.some((col) =>
         this.#cellText(col, row).toLowerCase().includes(this.#filterQuery),
       ),
     );
+
+    if (!this.#showSelectedOnly) return searched;
+    return searched.filter((row) => this.#isRowSelected(row));
   }
 
   #filteredSortedData(): TRow[] {
@@ -177,6 +231,12 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     const thead = this.#table.tHead ?? this.#table.createTHead();
     thead.innerHTML = "";
     const tr = thead.insertRow();
+
+    const selectTh = document.createElement("th");
+    selectTh.classList.add("selection-col");
+    selectTh.textContent = "Select";
+    tr.appendChild(selectTh);
+
     for (const col of this.#visibleColumns()) {
       const th = document.createElement("th");
       const isSortable = col.sortable !== false;
@@ -255,8 +315,9 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     isCollapsed: boolean,
     visible: boolean,
   ): HTMLTableRowElement {
-    const colCount = Math.max(1, this.#visibleColumns().length);
+    const colCount = Math.max(1, this.#visibleColumns().length + 1);
     const tr = document.createElement("tr");
+    tr.classList.add("group-row");
     tr.setAttribute("data-group-level", String(node.level));
     tr.style.setProperty("--group-level", String(node.level));
     if (!visible) tr.style.display = "none";
@@ -268,6 +329,7 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     checkbox.type = "checkbox";
     checkbox.checked = !isCollapsed;
     checkbox.classList.add("group-toggle");
+    checkbox.id = this.#newElementId("group-toggle");
 
     checkbox.addEventListener("change", () => {
       if (checkbox.checked) {
@@ -278,20 +340,68 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
       this.#renderBody();
     });
 
+    const groupRows = this.#collectRowsFromGroup(node);
+    const selectedCount = groupRows.reduce(
+      (count, row) => count + (this.#isRowSelected(row) ? 1 : 0),
+      0,
+    );
+
+    const selectGroup = document.createElement("input");
+    selectGroup.type = "checkbox";
+    selectGroup.classList.add("group-select");
+    selectGroup.checked = selectedCount > 0 && selectedCount === groupRows.length;
+    selectGroup.indeterminate = selectedCount > 0 && selectedCount < groupRows.length;
+
+    selectGroup.addEventListener("change", () => {
+      for (const row of groupRows) {
+        const key = this.#rowKey(row);
+        if (selectGroup.checked) {
+          this.#selectedRows.add(key);
+        } else {
+          this.#selectedRows.delete(key);
+        }
+      }
+      this.#renderBody();
+    });
+
     const label = document.createElement("label");
     label.textContent = ` ${node.value}`;
+    label.htmlFor = checkbox.id;
 
     td.appendChild(checkbox);
     td.appendChild(label);
+    td.appendChild(selectGroup);
     tr.appendChild(td);
     return tr;
   }
 
   #createDataRow(row: TRow, visible: boolean, level: number): HTMLTableRowElement {
     const tr = document.createElement("tr");
+    tr.classList.add("data-row");
     tr.setAttribute("data-group-level", String(level));
     tr.style.setProperty("--group-level", String(level));
     if (!visible) tr.style.display = "none";
+
+    const selected = this.#isRowSelected(row);
+    if (selected) tr.classList.add("row-selected");
+
+    const selectTd = document.createElement("td");
+    selectTd.classList.add("selection-col");
+    const selectRow = document.createElement("input");
+    selectRow.type = "checkbox";
+    selectRow.classList.add("row-select");
+    selectRow.checked = selected;
+    selectRow.addEventListener("change", () => {
+      const key = this.#rowKey(row);
+      if (selectRow.checked) {
+        this.#selectedRows.add(key);
+      } else {
+        this.#selectedRows.delete(key);
+      }
+      this.#renderBody();
+    });
+    selectTd.appendChild(selectRow);
+    tr.appendChild(selectTd);
 
     for (const col of this.#visibleColumns()) {
       const td = document.createElement("td");

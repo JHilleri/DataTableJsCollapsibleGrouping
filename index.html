@@ -44,6 +44,11 @@
 
       document.getElementById("collapse-all").addEventListener("click", () => grouper.collapseAll());
       document.getElementById("expand-all").addEventListener("click", () => grouper.expandAll());
+      document.getElementById("select-all").addEventListener("click", () => grouper.selectAllVisible());
+      document.getElementById("deselect-all").addEventListener("click", () => grouper.deselectAllVisible());
+      document.getElementById("show-selected-only").addEventListener("change", (e) => {
+        grouper.setShowSelectedOnly(e.target.checked);
+      });
 
       let groupLevel = 2;
       document.getElementById("toggle-grouping").addEventListener("click", () => {
@@ -57,10 +62,13 @@
     </script>
   </head>
   <body>
-    <div>
+    <div id="toolbar">
       <button id="collapse-all">Collapse All</button>
       <button id="expand-all">Expand All</button>
       <button id="toggle-grouping">Toggle Grouping</button>
+      <button id="select-all">Select All</button>
+      <button id="deselect-all">Deselect All</button>
+      <label><input id="show-selected-only" type="checkbox" /> Show selected only</label>
     </div>
     <div>
       <input id="search" type="search" placeholder="Search…" style="margin: 0.5em 0; padding: 0.4em 0.6em; width: 20em;" />
