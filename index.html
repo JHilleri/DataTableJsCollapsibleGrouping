@@ -10,14 +10,14 @@
       import { TableGrouper } from "./src/table.js";
 
       const employees = [
-        { name: "Tiger Nixon",     position: "System Architect", office: "Edinburgh",     age: 61, startDate: "2011-04-25" },
-        { name: "Donna Snider",    position: "System Architect", office: "Edinburgh",     age: 27, startDate: "2016-01-13" },
-        { name: "Caesar Vance",    position: "System Architect", office: "Tokyo",         age: 21, startDate: "2011-12-12" },
-        { name: "Quinn Flynn",     position: "System Architect", office: "Tokyo",         age: 22, startDate: "2013-03-03" },
-        { name: "Garrett Winters", position: "Accountant",       office: "Tokyo",         age: 63, startDate: "2011-07-25" },
-        { name: "Hermione Butler", position: "Accountant",       office: "Tokyo",         age: 47, startDate: "2012-03-21" },
-        { name: "Ashton Cox",      position: "Accountant",       office: "San Francisco", age: 66, startDate: "2009-01-12" },
-        { name: "Brenden Wagner",  position: "Accountant",       office: "San Francisco", age: 28, startDate: "2011-06-07" },
+        { name: "Tiger Nixon",     position: "System Architect", office: "Edinburgh",     age: 61, startDate: "2011-04-25", checked: false },
+        { name: "Donna Snider",    position: "System Architect", office: "Edinburgh",     age: 27, startDate: "2016-01-13", checked: false },
+        { name: "Caesar Vance",    position: "System Architect", office: "Tokyo",         age: 21, startDate: "2011-12-12", checked: false },
+        { name: "Quinn Flynn",     position: "System Architect", office: "Tokyo",         age: 22, startDate: "2013-03-03", checked: false },
+        { name: "Garrett Winters", position: "Accountant",       office: "Tokyo",         age: 63, startDate: "2011-07-25", checked: false },
+        { name: "Hermione Butler", position: "Accountant",       office: "Tokyo",         age: 47, startDate: "2012-03-21", checked: false },
+        { name: "Ashton Cox",      position: "Accountant",       office: "San Francisco", age: 66, startDate: "2009-01-12", checked: false },
+        { name: "Brenden Wagner",  position: "Accountant",       office: "San Francisco", age: 28, startDate: "2011-06-07", checked: false },
       ];
 
       const toFrenchDate = (iso) => {
@@ -30,6 +30,20 @@
         { key: "position",  label: "Position" },
         { key: "office",    label: "Office" },
         { key: "age",       label: "Age" },
+        {
+          key: "checked",
+          label: "Checked",
+          render: (value, row) => {
+            const input = document.createElement("input");
+            input.type = "checkbox";
+            input.checked = Boolean(value);
+            input.addEventListener("change", () => {
+              row.checked = input.checked;
+            });
+            return input;
+          },
+          sortValue: (value) => (value ? 1 : 0),
+        },
         { key: "startDate", label: "Start date", render: toFrenchDate, sortValue: (iso) => iso },
       ];
 
@@ -37,6 +51,8 @@
         document.getElementById("example"),
         { data: employees, columns, groupBy: ["position", "office"] },
       );
+
+      window.grouper = grouper; // for debugging
 
       document.getElementById("search").addEventListener("input", (e) => {
         grouper.search(e.target.value);

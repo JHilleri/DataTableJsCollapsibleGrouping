@@ -6,7 +6,7 @@ export interface ColumnDef<TRow> {
    * rich content (icons, buttons, checkboxes, etc.).
    * Also used as the search text (via .textContent for Nodes).
    */
-  render?: (value: TRow[keyof TRow]) => string | Node;
+  render?: (value: TRow[keyof TRow], row: TRow) => string | Node;
   /**
    * Produce the value used for sorting. Return a string for lexicographic
    * comparison (e.g. ISO date "2011-04-25"), or a number for numeric
@@ -178,7 +178,7 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
   #cellText(col: ColumnDef<TRow>, row: TRow): string {
     const value = row[col.key];
     if (!col.render) return String(value ?? "");
-    const rendered = col.render(value);
+    const rendered = col.render(value, row);
     return typeof rendered === "string" ? rendered : (rendered.textContent ?? "");
   }
 
@@ -406,7 +406,7 @@ export class TableGrouper<TRow extends Record<string, unknown>> {
     for (const col of this.#visibleColumns()) {
       const td = document.createElement("td");
       const value = row[col.key];
-      const rendered = col.render ? col.render(value) : String(value ?? "");
+      const rendered = col.render ? col.render(value, row) : String(value ?? "");
       if (typeof rendered === "string") {
         td.textContent = rendered;
       } else {
